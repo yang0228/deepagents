@@ -26,7 +26,7 @@ Scan the conversation for:
 
 ## Step 2: Decide Where to Store Each Learning
 
-For each best practice or learning, choose the right destination:
+For cross-project saves, find **User Deepagents Skills** in the **Skills System** section of the system prompt. The parent of that skills directory is the active agent's profile directory. If the location is missing or ambiguous, leave the item unsaved until the user confirms the destination.
 
 ### -> Memory (AGENTS.md) for preferences and guidelines
 Use memory when the knowledge is:
@@ -34,8 +34,8 @@ Use memory when the knowledge is:
 - Something to always keep in mind
 - A simple rule or pattern
 
-**Global** (`$DEEPAGENTS_HOME/agent/AGENTS.md`): Universal preferences across all projects
-**Project** (`.deepagents/AGENTS.md`): Project-specific conventions and decisions
+- Save cross-project preferences in the active agent's `<profile-directory>/AGENTS.md`.
+- Save project-specific conventions and decisions in `.deepagents/AGENTS.md` at the project root.
 
 ### -> Skill for reusable workflows
 Use a skill for a repeatable, multi-step procedure we developed or the user explicitly wants to save. A simple rule stays in memory even if the user repeats it.
@@ -44,7 +44,7 @@ When inferring a workflow from feedback, propose one skill only if the user made
 
 ## Step 3: Propose a reusable skill
 
-Use `<project-root>/.deepagents/skills/<skill-name>/SKILL.md` for workflows that depend on this project. If the root is unclear, ask rather than saving globally. Reserve `$DEEPAGENTS_HOME/agent/skills/<skill-name>/SKILL.md` for workflows that apply across projects.
+Use `<project-root>/.deepagents/skills/<skill-name>/SKILL.md` for workflows that depend on this project. If the root is unclear, ask the user to confirm it before saving. For workflows that apply across projects, use `<skill-name>/SKILL.md` under **User Deepagents Skills**.
 
 Check existing skills first. Propose a minimal edit to a matching skill in the same scope instead of creating a duplicate. Don't shadow another skill or copy the workflow into `AGENTS.md`.
 
