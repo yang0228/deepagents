@@ -1,8 +1,6 @@
-"""Eval tests for relational data tool usage.
+"""Evaluate relational lookups with native tools or QuickJS.
 
-Recreates the relational data environment from langchain-benchmarks: fake
-users, locations, and foods connected by IDs.  The agent receives *only* the
-lookup / search tools (no filesystem) and must chain them to answer questions.
+The users, locations, and foods from langchain-benchmarks are connected by IDs.
 """
 
 from __future__ import annotations
@@ -12,20 +10,22 @@ from typing import TYPE_CHECKING
 import pytest
 from deepagents import create_deep_agent
 from langchain_core.tools import ToolException, tool
+from langchain_quickjs import CodeInterpreterMiddleware
 from typing_extensions import TypedDict
 
-if TYPE_CHECKING:
-    from langchain_core.language_models import BaseChatModel
-
-from langchain_quickjs import CodeInterpreterMiddleware
-
 from tests.evals.utils import (
+    AgentTrajectory,
+    SuccessAssertion,
     TrajectoryScorer,
     final_text_contains,
     run_agent,
     run_agent_async,
     tool_call,
+    tool_called,
 )
+
+if TYPE_CHECKING:
+    from langchain_core.language_models import BaseChatModel
 
 pytestmark = [pytest.mark.eval_category("tool_use"), pytest.mark.repl("quickjs")]
 """Apply tool_use category to all tests in this module. Tier is set per-test."""
@@ -1203,4 +1203,42 @@ def test_four_steps_find_user_email_city_foods_calories_and_allergies(
                 ),
             ],
         ),
+    )
+
+
+class _PopularFoodCalories(SuccessAssertion):
+    """Only sushi (300) and burger (350) are favorites of three distinct users."""
+
+    def check(self, trajectory: AgentTrajectory) -> bool:
+        return trajectory.answer.strip() == "650"
+
+    def describe_failure(self, trajectory: AgentTrajectory) -> str:
+        return f"Expected only the calorie total 650, got {trajectory.answer!r}"
+
+
+@pytest.mark.eval_tier("hillclimb")
+@pytest.mark.langsmith
+@pytest.mark.filterwarnings(
+    "default:The class `CodeInterpreterMiddleware` is in beta:DeprecationWarning"
+)
+def test_popular_foods_total_calories(model: BaseChatModel, repl_name: str | None) -> None:
+    """Aggregate favorites across users before fetching calories for qualifying foods."""
+    quickjs = repl_name == "quickjs"
+    run_agent(
+        _create_agent(model, repl_name),
+        model=model,
+        query=(
+            "Use the tools to find all foods that at least three distinct users list as favorites. "
+            "How many calories are in one serving of each of those foods combined? "
+            "Count each qualifying food once. Return only the integer total."
+        ),
+        eval_metadata={"tool_route": repl_name or "native"},
+        scorer=TrajectoryScorer()
+        .success(
+            tool_called("eval" if quickjs else "get_food_calories"),
+            _PopularFoodCalories(),
+        )
+        # One QuickJS request can perform all nine native lookups (one user
+        # list, six favorite lists, two calorie lookups) before the final answer.
+        .expect(agent_steps=2 if quickjs else 4, tool_call_requests=1 if quickjs else 9),
     )
